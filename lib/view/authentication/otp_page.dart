@@ -1,10 +1,21 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:aarogya/view/body/home_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:aarogya/model/app_role.dart';
+import 'package:aarogya/model/healthcare_models.dart';
+import 'package:aarogya/view/shared/role_router.dart';
+import 'package:aarogya/viewmodel/app_state_viewmodel.dart';
 
 class OtpPage extends StatefulWidget {
-  const OtpPage({super.key});
+  final RegistrationDraft? draft;
+  final String? verificationMethod;
+
+  const OtpPage({
+    super.key,
+    this.draft,
+    this.verificationMethod,
+  });
 
   @override
   State<OtpPage> createState() => _OtpPageState();
@@ -48,9 +59,12 @@ class _OtpPageState extends State<OtpPage> {
   }
 
   void _onResendPressed() {
+    final target = widget.verificationMethod == 'phone'
+        ? (widget.draft?.phone ?? 'your phone')
+        : (widget.draft?.email ?? 'your email');
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('A new code has been sent'),
+      SnackBar(
+        content: Text('A new verification code has been sent to $target'),
       ),
     );
   }
@@ -68,13 +82,16 @@ class _OtpPageState extends State<OtpPage> {
       return;
     }
 
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const HomePage(),
-      ),
-          (route) => false,
-    );
+    final appState = context.read<AppStateViewModel>();
+    final AppRole destinationRole;
+    if (widget.draft != null) {
+      final account = appState.registerAndSignIn(widget.draft!);
+      destinationRole = account.role;
+    } else {
+      destinationRole = appState.currentRole ?? AppRole.patient;
+    }
+
+    navigateToRoleDashboard(context, destinationRole);
   }
 
   Widget _buildOtpBox(int index) {
