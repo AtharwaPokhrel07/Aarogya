@@ -1,8 +1,10 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'choose_role_screen.dart';
 import 'recover_account_screen.dart';
-import 'package:aarogya/view/body/home_screen.dart';
+import 'package:aarogya/view/shared/role_router.dart';
+import 'package:aarogya/viewmodel/app_state_viewmodel.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -17,9 +19,6 @@ class _LoginPageState extends State<LoginPage> {
 
   bool hidePassword = true;
 
-  final String demoId = 'doctor@aarogya.com';
-  final String demoPassword = 'Aarogya@123';
-
   final Color teal = const Color(0xFF2EB8AB);
   final Color tealLight = const Color(0xFFBFEBE8);
 
@@ -30,17 +29,30 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void login() {
-    if (emailController.text.trim() == demoId &&
-        passController.text == demoPassword) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const HomePage(),
-        ),
-            (route) => false,
-      );
-    } else {
-      showMessage('Incorrect email/phone or password');
+    final identifier = emailController.text.trim();
+    final password = passController.text;
+
+    if (identifier.isEmpty) {
+      showMessage('Please enter your email or phone number');
+      return;
+    }
+
+    if (password.isEmpty) {
+      showMessage('Please enter your password');
+      return;
+    }
+
+    final appState = context.read<AppStateViewModel>();
+    final error = appState.login(identifier: identifier, password: password);
+
+    if (error != null) {
+      showMessage(error);
+      return;
+    }
+
+    final role = appState.currentRole;
+    if (role != null) {
+      navigateToRoleDashboard(context, role);
     }
   }
 
@@ -228,14 +240,24 @@ class _LoginPageState extends State<LoginPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Image.asset(
-                  'assets/images/googlelogo.png',
-                  height: 60,
+                GestureDetector(
+                  onTap: () => showMessage(
+                    'Google sign-in will be enabled with backend auth',
+                  ),
+                  child: Image.asset(
+                    'assets/images/googlelogo.png',
+                    height: 45,
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Image.asset(
-                  'assets/images/facebooklogo.png',
-                  height: 60,
+                GestureDetector(
+                  onTap: () => showMessage(
+                    'Facebook sign-in will be enabled with backend auth',
+                  ),
+                  child: Image.asset(
+                    'assets/images/facebooklogo.png',
+                    height: 45,
+                  ),
                 ),
               ],
             ),
