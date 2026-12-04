@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:aarogya/model/healthcare_models.dart';
 import 'otp_page.dart';
 
 class VerificationMethodPage extends StatefulWidget {
-  const VerificationMethodPage({super.key});
+  final RegistrationDraft? draft;
+
+  const VerificationMethodPage({super.key, this.draft});
 
   @override
   State<VerificationMethodPage> createState() => _VerificationMethodPageState();
@@ -31,7 +34,12 @@ class _VerificationMethodPageState extends State<VerificationMethodPage> {
     // Go to the OTP page
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const OtpPage()),
+      MaterialPageRoute(
+        builder: (context) => OtpPage(
+          draft: widget.draft,
+          verificationMethod: _selectedMethod,
+        ),
+      ),
     );
   }
 
