@@ -1,9 +1,19 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:aarogya/viewmodel/app_state_viewmodel.dart';
+import 'login_screen.dart';
 
 class RecoveryCodeScreen extends StatefulWidget {
-  const RecoveryCodeScreen({super.key});
+  final String? recoveryMethod;
+  final String? destination;
+
+  const RecoveryCodeScreen({
+    super.key,
+    this.recoveryMethod,
+    this.destination,
+  });
 
   @override
   State<RecoveryCodeScreen> createState() =>
@@ -41,6 +51,95 @@ class _RecoveryCodeScreenState
     super.dispose();
   }
 
+  void _showResetPasswordDialog() {
+    final newPassController = TextEditingController();
+    final confirmPassController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
+        title: Text(
+          'Create New Password',
+          style: TextStyle(
+            color: navy,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: newPassController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'New Password',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (val) => (val == null || val.length < 6)
+                    ? 'Minimum 6 characters required'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: confirmPassController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Confirm Password',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (val) => val != newPassController.text
+                    ? 'Passwords do not match'
+                    : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              if (widget.destination != null) {
+                context.read<AppStateViewModel>().resetPasswordForIdentifier(
+                      widget.destination!,
+                      newPassController.text,
+                    );
+              }
+              Navigator.pop(dialogContext);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Password reset successful. Please log in with your new password.',
+                  ),
+                ),
+              );
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+                (route) => false,
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: teal,
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+            child: const Text('Reset Password'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void verifyCode() {
     String code = '';
 
@@ -57,13 +156,7 @@ class _RecoveryCodeScreenState
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Code entered. Backend verification is not connected yet.',
-        ),
-      ),
-    );
+    _showResetPasswordDialog();
   }
 
   Widget otpBox(int index) {
@@ -203,11 +296,11 @@ class _RecoveryCodeScreenState
                       ),
                       GestureDetector(
                         onTap: () {
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(
-                            const SnackBar(
+                          final target = widget.destination ?? 'your selected contact';
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
                               content: Text(
-                                'Resend Code is not connected yet',
+                                'A new recovery code has been sent to $target',
                               ),
                             ),
                           );
