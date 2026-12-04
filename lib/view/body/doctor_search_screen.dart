@@ -1,5 +1,13 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:aarogya/model/app_role.dart';
+import 'package:aarogya/model/healthcare_models.dart';
+import 'package:aarogya/view/patient/doctor_profile_screen.dart';
+import 'package:aarogya/view/shared/notifications_sheet.dart';
+import 'package:aarogya/viewmodel/app_state_viewmodel.dart';
+import 'book_appointment_screen.dart';
+import 'home_screen.dart';
 
 class FindDoctorPage extends StatefulWidget {
   const FindDoctorPage({super.key});
@@ -19,6 +27,7 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
   String selectedSpecialty = 'All';
   String searchQuery = '';
   String selectedSort = 'Recommended';
+  String selectedLocation = 'Kathmandu, Nepal';
 
   int selectedIndex = 0;
 
@@ -32,77 +41,102 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
     {'name': 'Orthopedics', 'icon': Icons.accessibility_new},
   ];
 
-  final List<Map<String, dynamic>> doctors = [
-    {
-      'name': 'Dr. Sandeep Kunwar',
-      'specialty': 'Cardiologist',
-      'category': 'Cardiology',
-      'hospital': 'HAMS Hospital, Dhumbarahi',
-      'rating': 4.9,
-      'reviews': 128,
-      'availability': 'Today · 10:30 AM',
-      'fee': 1200,
-      'price': '1,200',
-    },
-    {
-      'name': 'Dr. Anisha Shrestha',
-      'specialty': 'Dermatologist',
-      'category': 'Dermatology',
-      'hospital': 'Norvic Hospital, Thapathali',
-      'rating': 4.8,
-      'reviews': 96,
-      'availability': 'Today · 2:00 PM',
-      'fee': 1000,
-      'price': '1,000',
-    },
-    {
-      'name': 'Dr. Prakash Sharma',
-      'specialty': 'General Physician',
-      'category': 'General',
-      'hospital': 'Grande Hospital, Dhapasi',
-      'rating': 4.9,
-      'reviews': 154,
-      'availability': 'Tomorrow · 9:00 AM',
-      'fee': 800,
-      'price': '800',
-    },
-  ];
-
-  List<Map<String, dynamic>> get filteredDoctors {
+  List<DoctorModel> filterDoctors(List<DoctorModel> doctors) {
     final query = searchQuery.trim().toLowerCase();
 
     final result = doctors.where((doctor) {
       final matchesSpecialty =
-          selectedSpecialty == 'All' ||
-              doctor['category'] == selectedSpecialty;
+          selectedSpecialty == 'All' || doctor.category == selectedSpecialty;
 
-      final matchesSearch =
-          doctor['name'].toString().toLowerCase().contains(query) ||
-              doctor['specialty'].toString().toLowerCase().contains(query) ||
-              doctor['category'].toString().toLowerCase().contains(query) ||
-              doctor['hospital'].toString().toLowerCase().contains(query);
+      final matchesLocation = selectedLocation == 'All Locations' ||
+          selectedLocation.toLowerCase().contains(doctor.city.toLowerCase());
 
-      return matchesSpecialty && matchesSearch;
+      final matchesSearch = doctor.name.toLowerCase().contains(query) ||
+          doctor.specialty.toLowerCase().contains(query) ||
+          doctor.category.toLowerCase().contains(query) ||
+          doctor.hospital.toLowerCase().contains(query);
+
+      return matchesSpecialty && matchesLocation && matchesSearch;
     }).toList();
 
     if (selectedSort == 'Highest Rated') {
-      result.sort(
-            (a, b) => (b['rating'] as double)
-            .compareTo(a['rating'] as double),
-      );
+      result.sort((a, b) => b.rating.compareTo(a.rating));
     } else if (selectedSort == 'Lowest Price') {
-      result.sort(
-            (a, b) => (a['fee'] as int)
-            .compareTo(b['fee'] as int),
-      );
+      result.sort((a, b) => a.fee.compareTo(b.fee));
     } else if (selectedSort == 'Highest Price') {
-      result.sort(
-            (a, b) => (b['fee'] as int)
-            .compareTo(a['fee'] as int),
-      );
+      result.sort((a, b) => b.fee.compareTo(a.fee));
     }
 
     return result;
+  }
+
+  void openBookAppointment(DoctorModel doctor) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => BookAppointmentPage(
+          doctor: doctor.toLegacyMap(),
+        ),
+      ),
+    );
+  }
+
+  void openDoctorProfile(DoctorModel doctor) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DoctorProfileScreen(doctor: doctor),
+      ),
+    );
+  }
+
+  void showLocationPicker() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Select Location',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: dark,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...[
+                  'All Locations',
+                  'Kathmandu, Nepal',
+                  'Lalitpur, Nepal',
+                ].map(
+                  (loc) => ListTile(
+                    leading: const Icon(Icons.location_on_outlined, color: teal),
+                    title: Text(loc),
+                    trailing: selectedLocation == loc
+                        ? const Icon(Icons.check_circle, color: blue)
+                        : null,
+                    onTap: () {
+                      setState(() => selectedLocation = loc);
+                      Navigator.pop(sheetContext);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   BoxDecoration cardDecoration() {
@@ -120,61 +154,8 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
     );
   }
 
-  void showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: dark,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
   void showNotifications() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(24),
-        ),
-      ),
-      builder: (context) {
-        return const SafeArea(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Notifications',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: dark,
-                  ),
-                ),
-                SizedBox(height: 24),
-                Icon(
-                  Icons.notifications_none_rounded,
-                  size: 48,
-                  color: grey,
-                ),
-                SizedBox(height: 12),
-                Text(
-                  'No new notifications',
-                  style: TextStyle(
-                    color: grey,
-                    fontSize: 16,
-                  ),
-                ),
-                SizedBox(height: 20),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    showAarogyaNotificationsSheet(context, AppRole.patient);
   }
 
   void showFilters() {
@@ -349,29 +330,34 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
 
   Widget buildLocation() {
     return InkWell(
-      onTap: () {},
-      child: const Row(
-        children: [
-          Icon(
-            Icons.location_on_outlined,
-            color: teal,
-            size: 22,
-          ),
-          SizedBox(width: 6),
-          Text(
-            'Kathmandu, Nepal',
-            style: TextStyle(
-              color: grey,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
+      onTap: showLocationPicker,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.location_on_outlined,
+              color: teal,
+              size: 22,
             ),
-          ),
-          SizedBox(width: 5),
-          Icon(
-            Icons.keyboard_arrow_down,
-            color: grey,
-          ),
-        ],
+            const SizedBox(width: 6),
+            Text(
+              selectedLocation,
+              style: const TextStyle(
+                color: grey,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(width: 5),
+            const Icon(
+              Icons.keyboard_arrow_down,
+              color: grey,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -441,8 +427,7 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
                         ? 76
                         : 116,
                     child: Column(
-                      mainAxisAlignment:
-                      MainAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
                           specialty['icon'] as IconData,
@@ -534,7 +519,7 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
     );
   }
 
-  Widget buildDoctorCard(Map<String, dynamic> doctor) {
+  Widget buildDoctorCard(DoctorModel doctor) {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
@@ -543,99 +528,101 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 65,
-                height: 70,
-                child: Center(
-                  child: Image.asset(
-                    'assets/images/profile.png',
-                    width: 48,
-                    height: 48,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const Icon(
-                        Icons.account_circle_outlined,
-                        size: 48,
-                        color: dark,
-                      );
-                    },
+          InkWell(
+            onTap: () => openDoctorProfile(doctor),
+            borderRadius: BorderRadius.circular(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 65,
+                  height: 70,
+                  child: Center(
+                    child: Image.asset(
+                      doctor.image,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.account_circle_outlined,
+                          size: 48,
+                          color: dark,
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      doctor['name'],
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: dark,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      doctor['specialty'],
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: grey,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      doctor['hospital'],
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: grey,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          color: Color(0xFFF5AB35),
-                          size: 19,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        doctor.name,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: dark,
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          '${doctor['rating']}',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: dark,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        doctor.specialty,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: grey,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        doctor.hospital,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: grey,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            color: Color(0xFFF5AB35),
+                            size: 19,
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            "(${doctor['reviews']} reviews)",
+                          const SizedBox(width: 5),
+                          Text(
+                            '${doctor.rating}',
                             style: const TextStyle(
-                              fontSize: 13,
-                              color: grey,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: dark,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              '(${doctor.reviews} reviews)',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: grey,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
@@ -650,7 +637,7 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text(
-                            doctor['availability'],
+                            doctor.availabilityLabel,
                             style: const TextStyle(
                               color: Color(0xFF00877B),
                               fontSize: 12,
@@ -664,7 +651,7 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: "NPR ${doctor['price']}",
+                            text: 'NPR ${doctor.formattedFee}',
                             style: const TextStyle(
                               color: dark,
                               fontSize: 16,
@@ -690,9 +677,7 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
                   height: 44,
                   child: ElevatedButton(
                     onPressed: () {
-                      showMessage(
-                        'Selected ${doctor['name']}',
-                      );
+                      openBookAppointment(doctor);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: blue,
@@ -739,9 +724,13 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
           if (index == 0) {
             Navigator.pop(context);
           } else {
-            setState(() {
-              selectedIndex = index;
-            });
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(
+                builder: (_) => HomePage(initialIndex: index),
+              ),
+              (route) => false,
+            );
           }
         },
         type: BottomNavigationBarType.fixed,
@@ -776,7 +765,8 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
 
   @override
   Widget build(BuildContext context) {
-    final availableDoctors = filteredDoctors;
+    final allDoctors = context.watch<AppStateViewModel>().doctors;
+    final availableDoctors = filterDoctors(allDoctors);
 
     return Scaffold(
       backgroundColor: background,
@@ -795,8 +785,7 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
                   16, 4, 16, 12,
                 ),
                 child: Column(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     buildSearchBar(),
                     const SizedBox(height: 16),
@@ -842,7 +831,7 @@ class _FindDoctorPageState extends State<FindDoctorPage> {
                       )
                     else
                       ...availableDoctors.map(
-                            (doctor) => buildDoctorCard(doctor),
+                        (doctor) => buildDoctorCard(doctor),
                       ),
                   ],
                 ),

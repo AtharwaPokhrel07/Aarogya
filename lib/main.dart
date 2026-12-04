@@ -1,9 +1,12 @@
-
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
-import 'view/authentication/login_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:aarogya/firebase_options.dart';
+import 'package:aarogya/repository/user_repo.dart';
+import 'package:aarogya/repository/user_repo_impl.dart';
+import 'package:aarogya/view/authentication/login_screen.dart';
+import 'package:aarogya/viewmodel/app_state_viewmodel.dart';
+import 'package:aarogya/viewmodel/user_view_model.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,16 +23,29 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Aarogya',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF30B8AD),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppStateViewModel>(
+          create: (_) => AppStateViewModel(),
         ),
-        useMaterial3: true,
+        Provider<UserRepo>(
+          create: (_) => UserRepoImpl(),
+        ),
+        ChangeNotifierProvider<UserViewModel>(
+          create: (context) => UserViewModel(repo: context.read<UserRepo>()),
+        ),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'Aarogya',
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF30B8AD),
+          ),
+          useMaterial3: true,
+        ),
+        home: const LoginPage(),
       ),
-      home: const LoginPage(),
     );
   }
 }

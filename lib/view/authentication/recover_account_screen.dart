@@ -134,10 +134,17 @@ class _RecoverAccountScreenState
       }
     }
 
+    final destination = selectedMethod == 'Email'
+        ? emailController.text.trim()
+        : phoneController.text.trim();
+
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const RecoveryCodeScreen(),
+        builder: (context) => RecoveryCodeScreen(
+          recoveryMethod: selectedMethod,
+          destination: destination,
+        ),
       ),
     );
   }

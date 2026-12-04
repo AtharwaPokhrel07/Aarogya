@@ -1,9 +1,22 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:aarogya/model/app_role.dart';
+import 'package:aarogya/model/healthcare_models.dart';
+import 'package:aarogya/view/patient/appointment_detail_screen.dart';
+import 'package:aarogya/view/patient/find_hospitals_screen.dart';
+import 'package:aarogya/view/patient/medical_records_view.dart';
+import 'package:aarogya/view/patient/patient_appointments_view.dart';
+import 'package:aarogya/view/patient/patient_profile_view.dart';
+import 'package:aarogya/view/shared/aarogya_theme.dart';
+import 'package:aarogya/view/shared/notifications_sheet.dart';
+import 'package:aarogya/viewmodel/app_state_viewmodel.dart';
 import 'doctor_search_screen.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final int initialIndex;
+
+  const HomePage({super.key, this.initialIndex = 0});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -19,7 +32,23 @@ class _HomePageState extends State<HomePage> {
   static const Color lightBlue = Color(0xFFEDF4FD);
   static const Color lightTeal = Color(0xFFEAFBF7);
 
-  int selectedIndex = 0;
+  late int selectedIndex;
+  int _recordsSubTab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    selectedIndex = widget.initialIndex.clamp(0, 3);
+  }
+
+  void _switchTab(int index, {int? recordsSubTab}) {
+    setState(() {
+      selectedIndex = index;
+      if (recordsSubTab != null) {
+        _recordsSubTab = recordsSubTab;
+      }
+    });
+  }
 
   void openFindDoctor() {
     Navigator.push(
@@ -30,121 +59,19 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  void showNotifications() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(24),
-        ),
+  void openFindHospitals() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const FindHospitalsScreen(),
       ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: border,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Notifications',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: dark,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                      },
-                      icon: const Icon(
-                        Icons.close,
-                        color: grey,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: cardDecoration(),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: lightBlue,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.calendar_today_outlined,
-                          color: blue,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Appointment Reminder',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: dark,
-                              ),
-                            ),
-                            SizedBox(height: 6),
-                            Text(
-                              'You have an upcoming appointment with Dr. Sandeep Kunwar at 10:30 AM.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: grey,
-                                height: 1.5,
-                              ),
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              'Sample notification',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: teal,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
+
+  void showNotifications() {
+    showAarogyaNotificationsSheet(context, AppRole.patient);
+  }
+
 
   BoxDecoration cardDecoration() {
     return BoxDecoration(
@@ -229,7 +156,7 @@ class _HomePageState extends State<HomePage> {
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () {},
+            onTap: () => _switchTab(3),
             customBorder: const CircleBorder(),
             splashColor: teal.withAlpha(40),
             child: SizedBox(
@@ -256,20 +183,20 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget buildGreeting() {
-    return const Column(
+  Widget buildGreeting(String name) {
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Hello, User',
-          style: TextStyle(
+          'Hello, $name',
+          style: const TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.bold,
             color: dark,
           ),
         ),
-        SizedBox(height: 3),
-        Text(
+        const SizedBox(height: 3),
+        const Text(
           'How are you feeling today?',
           style: TextStyle(
             fontSize: 17,
@@ -389,7 +316,7 @@ class _HomePageState extends State<HomePage> {
             title: 'Medical\nRecords',
             iconColor: teal,
             iconBackground: lightTeal,
-            onTap: () {},
+            onTap: () => _switchTab(2, recordsSubTab: 0),
           ),
           const SizedBox(width: 12),
           buildQuickAction(
@@ -397,14 +324,67 @@ class _HomePageState extends State<HomePage> {
             title: 'Find Hospitals',
             iconColor: blue,
             iconBackground: lightBlue,
-            onTap: () {},
+            onTap: openFindHospitals,
           ),
         ],
       ),
     );
   }
 
-  Widget buildAppointmentCard() {
+  Widget buildAppointmentCard(AppointmentModel? upcoming) {
+    if (upcoming == null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: cardDecoration(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Upcoming Appointment',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: dark,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'No upcoming appointments scheduled yet. Find a verified doctor and book your next consultation.',
+              style: TextStyle(
+                fontSize: 14,
+                color: grey,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 36,
+              child: ElevatedButton(
+                onPressed: openFindDoctor,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: teal,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
+                child: const Text(
+                  'Book Now',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -434,9 +414,9 @@ class _HomePageState extends State<HomePage> {
                   color: lightTeal,
                   borderRadius: BorderRadius.circular(7),
                 ),
-                child: const Text(
-                  'Tomorrow',
-                  style: TextStyle(
+                child: Text(
+                  relativeDayBadge(upcoming.date),
+                  style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF00877B),
                     fontWeight: FontWeight.w600,
@@ -462,30 +442,30 @@ class _HomePageState extends State<HomePage> {
                 },
               ),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Dr. Sandeep Kunwar',
-                      style: TextStyle(
+                      upcoming.doctorName,
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
                         color: dark,
                       ),
                     ),
-                    SizedBox(height: 5),
+                    const SizedBox(height: 5),
                     Text(
-                      'Cardiologist',
-                      style: TextStyle(
+                      upcoming.doctorSpecialty,
+                      style: const TextStyle(
                         fontSize: 15,
                         color: grey,
                       ),
                     ),
-                    SizedBox(height: 3),
+                    const SizedBox(height: 3),
                     Text(
-                      'HAMS Hospital',
-                      style: TextStyle(
+                      upcoming.hospital,
+                      style: const TextStyle(
                         fontSize: 14,
                         color: grey,
                       ),
@@ -501,23 +481,23 @@ class _HomePageState extends State<HomePage> {
             thickness: 1,
           ),
           const SizedBox(height: 3),
-          const Row(
+          Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Date',
                       style: TextStyle(
                         color: grey,
                         fontSize: 13,
                       ),
                     ),
-                    SizedBox(height: 5),
+                    const SizedBox(height: 5),
                     Text(
-                      'Oct 30, 2026',
-                      style: TextStyle(
+                      formatReadableDate(upcoming.date),
+                      style: const TextStyle(
                         color: dark,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -530,17 +510,17 @@ class _HomePageState extends State<HomePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Time',
                       style: TextStyle(
                         color: grey,
                         fontSize: 13,
                       ),
                     ),
-                    SizedBox(height: 5),
+                    const SizedBox(height: 5),
                     Text(
-                      '10:30 AM',
-                      style: TextStyle(
+                      upcoming.timeSlot,
+                      style: const TextStyle(
                         color: dark,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -555,7 +535,15 @@ class _HomePageState extends State<HomePage> {
           SizedBox(
             height: 36,
             child: ElevatedButton(
-              onPressed: () {},
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        AppointmentDetailScreen(appointmentId: upcoming.id),
+                  ),
+                );
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: teal,
                 foregroundColor: Colors.white,
@@ -586,10 +574,11 @@ class _HomePageState extends State<HomePage> {
     required String title,
     required Color iconColor,
     required Color iconBackground,
+    required VoidCallback onTap,
   }) {
     return Expanded(
       child: GestureDetector(
-        onTap: () {},
+        onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(
             minHeight: 108,
@@ -653,6 +642,7 @@ class _HomePageState extends State<HomePage> {
                 title: 'My Prescriptions',
                 iconColor: blue,
                 iconBackground: lightBlue,
+                onTap: () => _switchTab(2, recordsSubTab: 0),
               ),
               const SizedBox(width: 13),
               buildHealthService(
@@ -660,6 +650,7 @@ class _HomePageState extends State<HomePage> {
                 title: 'Lab Reports',
                 iconColor: teal,
                 iconBackground: lightTeal,
+                onTap: () => _switchTab(2, recordsSubTab: 1),
               ),
             ],
           ),
@@ -713,33 +704,44 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _buildHomeBody(AppStateViewModel state) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        16, 22, 16, 12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          buildHeader(),
+          const SizedBox(height: 26),
+          buildGreeting(state.currentUser?.greetingName ?? 'User'),
+          const SizedBox(height: 24),
+          buildSearchBar(),
+          const SizedBox(height: 24),
+          buildQuickActions(),
+          const SizedBox(height: 24),
+          buildAppointmentCard(state.nextPatientUpcomingAppointment),
+          const SizedBox(height: 24),
+          buildHealthServices(),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppStateViewModel>();
+
     return Scaffold(
       backgroundColor: background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            16, 22, 16, 12,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              buildHeader(),
-              const SizedBox(height: 26),
-              buildGreeting(),
-              const SizedBox(height: 24),
-              buildSearchBar(),
-              const SizedBox(height: 24),
-              buildQuickActions(),
-              const SizedBox(height: 24),
-              buildAppointmentCard(),
-              const SizedBox(height: 24),
-              buildHealthServices(),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
+        child: switch (selectedIndex) {
+          0 => _buildHomeBody(state),
+          1 => const PatientAppointmentsView(),
+          2 => MedicalRecordsView(initialSubTab: _recordsSubTab),
+          _ => PatientProfileView(onSwitchTab: _switchTab),
+        },
       ),
       bottomNavigationBar: buildBottomNavigation(),
     );
