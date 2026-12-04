@@ -1,5 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:aarogya/model/app_role.dart';
+import 'package:aarogya/model/healthcare_models.dart';
+import 'package:aarogya/viewmodel/app_state_viewmodel.dart';
 import 'verification_method.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -34,6 +38,12 @@ class _RegisterPageState extends State<RegisterPage> {
     passwordController.dispose();
     confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   Widget buildInputField(
@@ -82,11 +92,57 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   void goToVerificationPage() {
+    final firstName = firstNameController.text.trim();
+    final lastName = lastNameController.text.trim();
+    final email = emailController.text.trim();
+    final phone = phoneController.text.trim();
+    final password = passwordController.text;
+    final confirmPassword = confirmPasswordController.text;
+
+    if (firstName.isEmpty || lastName.isEmpty) {
+      _showError('Please enter your first and last name');
+      return;
+    }
+
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      _showError('Please enter a valid email address');
+      return;
+    }
+
+    if (!RegExp(r'^\d{10}$').hasMatch(phone)) {
+      _showError('Please enter a valid 10-digit phone number');
+      return;
+    }
+
+    if (password.length < 6) {
+      _showError('Password must be at least 6 characters long');
+      return;
+    }
+
+    if (password != confirmPassword) {
+      _showError('Passwords do not match');
+      return;
+    }
+
+    final appState = context.read<AppStateViewModel>();
+    if (appState.emailOrPhoneExists(email, phone)) {
+      _showError('An account with this email or phone number already exists');
+      return;
+    }
+
+    final draft = RegistrationDraft(
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
+      phone: phone,
+      password: password,
+      role: AppRole.fromString(widget.selectedRole),
+    );
+
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-        const VerificationMethodPage(),
+        builder: (context) => VerificationMethodPage(draft: draft),
       ),
     );
   }
@@ -238,7 +294,9 @@ class _RegisterPageState extends State<RegisterPage> {
                   MainAxisAlignment.center,
                   children: [
                     GestureDetector(
-                      onTap: () {},
+                      onTap: () => _showError(
+                        'Google sign-up will be enabled with backend auth',
+                      ),
                       child: Image.asset(
                         'assets/images/google.png',
                         height: 30,
@@ -250,7 +308,9 @@ class _RegisterPageState extends State<RegisterPage> {
                     const SizedBox(width: 20),
 
                     GestureDetector(
-                      onTap: () {},
+                      onTap: () => _showError(
+                        'Facebook sign-up will be enabled with backend auth',
+                      ),
                       child: Image.asset(
                         'assets/images/facebook.png',
                         height: 30,
