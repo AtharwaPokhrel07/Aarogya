@@ -9,7 +9,7 @@ class DoctorChatScreen extends StatefulWidget {
   final String peerTitle;
   final String peerSubtitle;
 
-  const DoctorChatScreen({
+  const DoctorChatScreen( {
     super.key,
     required this.doctorId,
     required this.peerTitle,
