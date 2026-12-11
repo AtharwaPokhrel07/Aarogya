@@ -1,115 +1,128 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:aarogya/model/healthcare_models.dart';
-import 'package:aarogya/view/body/home_screen.dart';
 import 'package:aarogya/view/shared/aarogya_theme.dart';
-import 'payments_screen.dart';
-import 'queue_status_screen.dart';
+import 'package:aarogya/viewmodel/app_state_viewmodel.dart';
+import 'booking_confirmation_screen.dart';
 
-class BookingConfirmationScreen extends StatelessWidget {
-  final AppointmentModel appointment;
-  final PaymentTransactionModel? transaction;
+class PaymentCheckoutScreen extends StatefulWidget {
+  final DoctorModel doctor;
+  final DateTime selectedDate;
+  final String selectedTime;
+  final String hospital;
+  final String reasonForVisit;
+  final String? bookedForName;
+  final String? bookedForRelation;
 
-  const BookingConfirmationScreen({
+  const PaymentCheckoutScreen({
     super.key,
-    required this.appointment,
-    this.transaction,
+    required this.doctor,
+    required this.selectedDate,
+    required this.selectedTime,
+    required this.hospital,
+    required this.reasonForVisit,
+    this.bookedForName,
+    this.bookedForRelation,
   });
 
   @override
+  State<PaymentCheckoutScreen> createState() => _PaymentCheckoutScreenState();
+}
+
+class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
+  PaymentMethod _selectedMethod = PaymentMethod.cash;
+  bool _isProcessing = false;
+
+  Future<void> _completeBooking() async {
+    setState(() => _isProcessing = true);
+    await Future.delayed(const Duration(milliseconds: 450));
+    if (!mounted) return;
+
+    final state = context.read<AppStateViewModel>();
+    final appointment = state.bookAppointment(
+      doctor: widget.doctor,
+      date: widget.selectedDate,
+      timeSlot: widget.selectedTime,
+      reasonForVisit: widget.reasonForVisit,
+      bookedForName: widget.bookedForName,
+      bookedForRelation: widget.bookedForRelation,
+      paymentMethod: _selectedMethod,
+      hospitalOverride: widget.hospital,
+    );
+
+    final transaction = state.transactionForAppointment(appointment.id);
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => BookingConfirmationScreen(
+          appointment: appointment,
+          transaction: transaction,
+        ),
+      ),
+    );
+  }
+
+  IconData _methodIcon(PaymentMethod method) {
+    return switch (method) {
+      PaymentMethod.cash => Icons.payments_outlined,
+      PaymentMethod.esewa => Icons.account_balance_wallet_outlined,
+      PaymentMethod.khalti => Icons.wallet_outlined,
+      PaymentMethod.fonepay => Icons.qr_code_2_rounded,
+      PaymentMethod.card => Icons.credit_card_outlined,
+    };
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final userName =
+        context.read<AppStateViewModel>().currentUser?.fullName ?? 'Patient';
+    final patientDisplay = widget.bookedForName != null
+        ? '${widget.bookedForName} (${widget.bookedForRelation ?? 'Family'})'
+        : '$userName (Self)';
+
     return Scaffold(
       backgroundColor: AarogyaColors.background,
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 0,
-        automaticallyImplyLeading: false,
         centerTitle: true,
         title: const Text(
-          'Booking Confirmed',
+          'Payment & Confirmation',
           style: TextStyle(
             color: AarogyaColors.dark,
             fontWeight: FontWeight.bold,
             fontSize: 20,
           ),
         ),
+        iconTheme: const IconThemeData(color: AarogyaColors.dark),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.all(18),
             decoration: aarogyaCardDecoration(),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: const BoxDecoration(
-                    color: AarogyaColors.lightTeal,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_circle_rounded,
-                    color: AarogyaColors.teal,
-                    size: 42,
-                  ),
-                ),
-                const SizedBox(height: 16),
                 const Text(
-                  'Appointment Submitted',
+                  'Appointment Summary',
                   style: TextStyle(
-                    fontSize: 21,
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: AarogyaColors.dark,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Your consultation request with ${appointment.doctorName} has been recorded.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AarogyaColors.grey,
-                    height: 1.45,
-                  ),
-                ),
-                if (appointment.queueToken != null) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AarogyaColors.lightBlue,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AarogyaColors.blue.withAlpha(70),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        const Text(
-                          'Digital Queue Token',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AarogyaColors.grey,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          appointment.queueToken!,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: AarogyaColors.blue,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 14),
+                _summaryRow('Doctor', widget.doctor.name),
+                _summaryRow('Specialty', widget.doctor.specialty),
+                _summaryRow('Hospital', widget.hospital),
+                _summaryRow('Patient', patientDisplay),
+                _summaryRow('Date', formatReadableDate(widget.selectedDate)),
+                _summaryRow('Time Slot', widget.selectedTime),
+                if (widget.reasonForVisit.trim().isNotEmpty)
+                  _summaryRow('Visit Reason', widget.reasonForVisit.trim()),
               ],
             ),
           ),
@@ -121,143 +134,230 @@ class BookingConfirmationScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Booking & Payment Details',
+                  'Select Payment Method',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: AarogyaColors.dark,
                   ),
                 ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Choose cash at reception or a digital checkout option',
+                  style: TextStyle(fontSize: 12.5, color: AarogyaColors.grey),
+                ),
                 const SizedBox(height: 14),
-                _row('Booking ID', appointment.id.toUpperCase()),
-                _row('Patient', appointment.attendeeName),
-                _row('Doctor', appointment.doctorName),
-                _row('Hospital', appointment.hospital),
-                _row('Date', formatReadableDate(appointment.date)),
-                _row('Time Slot', appointment.timeSlot),
-                const Divider(height: 20, color: AarogyaColors.border),
-                _row('Payment Method', appointment.paymentMethod.label),
-                _row('Payment Status', appointment.paymentStatus.label),
-                _row('Total Fee', 'NPR ${appointment.formattedFee}'),
+                ...PaymentMethod.values.map((method) {
+                  final selected = _selectedMethod == method;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: InkWell(
+                      onTap: () => setState(() => _selectedMethod = method),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AarogyaColors.lightBlue
+                              : AarogyaColors.background,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: selected
+                                ? AarogyaColors.blue
+                                : AarogyaColors.border,
+                            width: selected ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(
+                                _methodIcon(method),
+                                color: selected
+                                    ? AarogyaColors.blue
+                                    : AarogyaColors.teal,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    method.label,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AarogyaColors.dark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    method.subtitle,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AarogyaColors.grey,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              selected
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              color: selected
+                                  ? AarogyaColors.blue
+                                  : AarogyaColors.mutedIcon,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                if (_selectedMethod.isDigital)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AarogyaColors.lightTeal,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: AarogyaColors.successText,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Frontend checkout preview: No real money is charged. Payment gateway SDK connects here in production.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AarogyaColors.successText,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 46,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => QueueStatusScreen(
-                            initialAppointmentId: appointment.id,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.confirmation_number_outlined, size: 18),
-                    label: const Text('Queue Status'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AarogyaColors.teal,
-                      side: const BorderSide(color: AarogyaColors.teal),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: aarogyaCardDecoration(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Consultation Fee Breakdown',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AarogyaColors.dark,
                   ),
                 ),
-              ),
-              if (transaction != null) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SizedBox(
-                    height: 46,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => PaymentReceiptScreen(
-                              transaction: transaction!,
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                      label: const Text('View Receipt'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AarogyaColors.blue,
-                        side: const BorderSide(color: AarogyaColors.blue),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 12),
+                _feeRow('Doctor Consultation Fee', 'NPR ${widget.doctor.formattedFee}'),
+                _feeRow('Aarogya Booking Fee', 'NPR 0'),
+                _feeRow('Digital Queue Token', 'Included'),
+                const Divider(height: 20, color: AarogyaColors.border),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Total Payable',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AarogyaColors.dark,
                         ),
                       ),
                     ),
-                  ),
+                    Text(
+                      'NPR ${widget.doctor.formattedFee}',
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: AarogyaColors.blue,
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ],
+            ),
           ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(
-                    builder: (_) => const HomePage(initialIndex: 1),
+          const SizedBox(height: 20),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: AarogyaColors.border)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: _isProcessing ? null : _completeBooking,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AarogyaColors.blue,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                      (route) => false,
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AarogyaColors.blue,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: _isProcessing
+                    ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Colors.white,
+                  ),
+                )
+                    : Text(
+                  _selectedMethod.isDigital
+                      ? 'Confirm & Pay NPR ${widget.doctor.formattedFee}'
+                      : 'Confirm Booking (Pay at Clinic)',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              child: const Text(
-                'Go to My Appointments',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
             ),
           ),
-          const SizedBox(height: 10),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const HomePage(initialIndex: 0)),
-                    (route) => false,
-              );
-            },
-            child: const Text(
-              'Back to Home',
-              style: TextStyle(
-                color: AarogyaColors.grey,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _row(String label, String value) {
+  Widget _summaryRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 115,
+            width: 105,
             child: Text(
               label,
               style: const TextStyle(fontSize: 13.5, color: AarogyaColors.grey),
@@ -272,6 +372,30 @@ class BookingConfirmationScreen extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: AarogyaColors.dark,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _feeRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 14, color: AarogyaColors.grey),
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AarogyaColors.dark,
             ),
           ),
         ],
