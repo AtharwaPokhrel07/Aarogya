@@ -7,7 +7,7 @@ import 'health_articles_screen.dart';
 import 'health_measurements_screen.dart';
 import 'lifestyle_tracking_screen.dart';
 import 'symptom_guidance_screen.dart';
-import 'wellness_support_screens.dart';
+import 'package:aarogya/view/patient/wellness/wellness_support_screens.dart';
 
 class HealthWellnessHubScreen extends StatelessWidget {
   const HealthWellnessHubScreen({super.key});
