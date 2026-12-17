@@ -545,9 +545,13 @@ class _FamilyMemberFormScreenState extends State<FamilyMemberFormScreen> {
   }
 
   void _save() {
+    // Validate every field before updating the family care list.
     if (!_formKey.currentState!.validate()) return;
+
+    final age = int.tryParse(_ageController.text.trim());
+    if (age == null) return;
+
     final state = context.read<AppStateViewModel>();
-    final age = int.tryParse(_ageController.text.trim()) ?? 25;
 
     final member = FamilyMemberModel(
       id: widget.existing?.id ?? 'fam_${DateTime.now().millisecondsSinceEpoch}',
@@ -612,8 +616,14 @@ class _FamilyMemberFormScreenState extends State<FamilyMemberFormScreen> {
             TextFormField(
               controller: _nameController,
               decoration: _decoration('Full Name'),
-              validator: (v) =>
-              (v == null || v.trim().isEmpty) ? 'Enter full name' : null,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              validator: (value) {
+                final name = value?.trim() ?? '';
+                if (name.isEmpty) return 'Enter full name';
+                if (name.length < 2) return 'Name must be at least 2 characters';
+                return null;
+              },
             ),
             const SizedBox(height: 14),
             Row(
@@ -636,10 +646,11 @@ class _FamilyMemberFormScreenState extends State<FamilyMemberFormScreen> {
                     controller: _ageController,
                     keyboardType: TextInputType.number,
                     decoration: _decoration('Age'),
-                    validator: (v) {
-                      final n = int.tryParse(v?.trim() ?? '');
-                      if (n == null || n < 0 || n > 120) {
-                        return 'Valid age';
+                    textInputAction: TextInputAction.next,
+                    validator: (value) {
+                      final age = int.tryParse(value?.trim() ?? '');
+                      if (age == null || age < 0 || age > 120) {
+                        return 'Enter an age between 0 and 120';
                       }
                       return null;
                     },
@@ -681,16 +692,30 @@ class _FamilyMemberFormScreenState extends State<FamilyMemberFormScreen> {
             TextFormField(
               controller: _phoneController,
               keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
               decoration: _decoration('Phone Number (optional)'),
+              validator: (value) {
+                final phone = value?.trim() ?? '';
+                if (phone.isEmpty) return null;
+
+                // Allow common formatting while checking the actual digit count.
+                final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+                if (digits.length < 7 || digits.length > 15) {
+                  return 'Enter a valid phone number';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _allergiesController,
+              textInputAction: TextInputAction.next,
               decoration: _decoration('Known Allergies'),
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _conditionsController,
+              textInputAction: TextInputAction.next,
               decoration: _decoration('Chronic / Ongoing Conditions'),
             ),
             const SizedBox(height: 14),
