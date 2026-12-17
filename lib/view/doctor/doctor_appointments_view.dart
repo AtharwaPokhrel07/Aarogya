@@ -16,11 +16,20 @@ class DoctorAppointmentsView extends StatefulWidget {
 
 class _DoctorAppointmentsViewState extends State<DoctorAppointmentsView> {
   late int _segmentIndex;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _quickFilter = 'All';
 
   @override
   void initState() {
     super.initState();
     _segmentIndex = widget.initialSegment.clamp(0, 2);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -35,7 +44,10 @@ class _DoctorAppointmentsViewState extends State<DoctorAppointmentsView> {
     final selected = _segmentIndex == index;
     return Expanded(
       child: GestureDetector(
-        onTap: () => setState(() => _segmentIndex = index),
+        onTap: () => setState(() {
+          _segmentIndex = index;
+          _quickFilter = 'All';
+        }),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
@@ -56,29 +68,55 @@ class _DoctorAppointmentsViewState extends State<DoctorAppointmentsView> {
     );
   }
 
+  List<String> get _availableQuickFilters {
+    if (_segmentIndex == 2) {
+      return const ['All', 'Completed', 'Cancelled', 'Declined'];
+    }
+    return const ['All', 'Today', 'Upcoming Days'];
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppStateViewModel>();
     final all = state.currentDoctorAppointments;
 
     final pending =
-    all.where((a) => a.status == AppointmentStatus.pending).toList();
+        all.where((a) => a.status == AppointmentStatus.pending).toList();
     final upcoming =
-    all.where((a) => a.status == AppointmentStatus.confirmed).toList();
+        all.where((a) => a.status == AppointmentStatus.confirmed).toList();
     final history = all
         .where(
           (a) =>
-      a.status == AppointmentStatus.completed ||
-          a.status == AppointmentStatus.cancelled ||
-          a.status == AppointmentStatus.declined,
-    )
+              a.status == AppointmentStatus.completed ||
+              a.status == AppointmentStatus.cancelled ||
+              a.status == AppointmentStatus.declined,
+        )
         .toList();
 
-    final activeList = switch (_segmentIndex) {
+    final baseList = switch (_segmentIndex) {
       0 => pending,
       1 => upcoming,
       _ => history,
     };
+
+    final todayDate = DateUtils.dateOnly(DateTime.now());
+    final q = _searchQuery.trim().toLowerCase();
+    final activeList = baseList.where((apt) {
+      if (q.isNotEmpty) {
+        final match = apt.patientName.toLowerCase().contains(q) ||
+            apt.reasonForVisit.toLowerCase().contains(q) ||
+            apt.timeSlot.toLowerCase().contains(q);
+        if (!match) return false;
+      }
+      return switch (_quickFilter) {
+        'Today' => DateUtils.dateOnly(apt.date) == todayDate,
+        'Upcoming Days' => DateUtils.dateOnly(apt.date).isAfter(todayDate),
+        'Completed' => apt.status == AppointmentStatus.completed,
+        'Cancelled' => apt.status == AppointmentStatus.cancelled,
+        'Declined' => apt.status == AppointmentStatus.declined,
+        _ => true,
+      };
+    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,7 +156,78 @@ class _DoctorAppointmentsViewState extends State<DoctorAppointmentsView> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            height: 44,
+            decoration: aarogyaCardDecoration(radius: 12),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (v) => setState(() => _searchQuery = v),
+              decoration: InputDecoration(
+                hintText: 'Search patient name or visit reason...',
+                hintStyle: const TextStyle(
+                  color: AarogyaColors.grey,
+                  fontSize: 13.5,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: AarogyaColors.mutedIcon,
+                  size: 20,
+                ),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: AarogyaColors.grey,
+                        ),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 11),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            itemCount: _availableQuickFilters.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final f = _availableQuickFilters[index];
+              final selected = _quickFilter == f;
+              return ChoiceChip(
+                label: Text(
+                  f,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : AarogyaColors.dark,
+                  ),
+                ),
+                selected: selected,
+                selectedColor: AarogyaColors.blue,
+                backgroundColor: Colors.white,
+                side: BorderSide(
+                  color: selected ? AarogyaColors.blue : AarogyaColors.border,
+                ),
+                showCheckmark: false,
+                onSelected: (_) => setState(() => _quickFilter = f),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
         Expanded(
           child: activeList.isEmpty
               ? Center(
