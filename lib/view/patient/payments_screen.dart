@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:aarogya/model/healthcare_models.dart';
 import 'package:aarogya/view/shared/aarogya_theme.dart';
@@ -13,19 +14,33 @@ class PaymentHistoryScreen extends StatefulWidget {
 
 class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   String _selectedFilter = 'All';
-  static const List<String> _filters = ['All', 'Paid', 'Pay at Clinic', 'Refunded'];
+
+  static const List<String> _filters = [
+    'All',
+    'Paid',
+    'Pay at Clinic',
+    'Refunded',
+  ];
+
+  List<PaymentTransactionModel> _getFilteredTransactions(
+      List<PaymentTransactionModel> transactions,
+      ) {
+    if (_selectedFilter == 'All') return transactions;
+
+    return transactions
+        .where((transaction) => transaction.status.label == _selectedFilter)
+        .toList();
+  }
 
   @override
   Widget build(BuildContext context) {
     final all = context.watch<AppStateViewModel>().transactions;
-    final filtered = all.where((t) {
-      if (_selectedFilter == 'All') return true;
-      return t.status.label == _selectedFilter;
-    }).toList();
+    final filtered = _getFilteredTransactions(all);
 
+    // Only completed digital payments contribute to this total.
     final totalPaid = all
-        .where((t) => t.status == PaymentStatus.paid)
-        .fold<int>(0, (sum, t) => sum + t.totalAmount);
+        .where((transaction) => transaction.status == PaymentStatus.paid)
+        .fold<int>(0, (sum, transaction) => sum + transaction.totalAmount);
 
     return Scaffold(
       backgroundColor: AarogyaColors.background,
@@ -109,22 +124,29 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               itemCount: _filters.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
-                final f = _filters[index];
-                final selected = _selectedFilter == f;
+                final filter = _filters[index];
+                final selected = _selectedFilter == filter;
+
                 return ChoiceChip(
-                  label: Text(f),
+                  label: Text(filter),
                   selected: selected,
                   selectedColor: AarogyaColors.blue,
                   backgroundColor: Colors.white,
                   side: BorderSide(
-                    color: selected ? AarogyaColors.blue : AarogyaColors.border,
+                    color: selected
+                        ? AarogyaColors.blue
+                        : AarogyaColors.border,
                   ),
                   labelStyle: TextStyle(
                     color: selected ? Colors.white : AarogyaColors.grey,
                     fontWeight: FontWeight.w600,
                     fontSize: 12.5,
                   ),
-                  onSelected: (_) => setState(() => _selectedFilter = f),
+                  onSelected: (isSelected) {
+                    if (isSelected) {
+                      setState(() => _selectedFilter = filter);
+                    }
+                  },
                 );
               },
             ),
@@ -132,10 +154,29 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
           const SizedBox(height: 12),
           Expanded(
             child: filtered.isEmpty
-                ? const Center(
-              child: Text(
-                'No payment transactions in this filter.',
-                style: TextStyle(color: AarogyaColors.grey),
+                ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.receipt_long_outlined,
+                      size: 42,
+                      color: AarogyaColors.grey,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _selectedFilter == 'All'
+                          ? 'No payment transactions yet.'
+                          : 'No $_selectedFilter transactions found.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AarogyaColors.grey,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             )
                 : ListView.separated(
@@ -143,14 +184,16 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               itemCount: filtered.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
-                final txn = filtered[index];
+                final transaction = filtered[index];
+
                 return InkWell(
                   onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) =>
-                            PaymentReceiptScreen(transaction: txn),
+                        builder: (_) => PaymentReceiptScreen(
+                          transaction: transaction,
+                        ),
                       ),
                     );
                   },
@@ -165,7 +208,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                txn.doctorName,
+                                transaction.doctorName,
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -173,24 +216,29 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                 ),
                               ),
                             ),
-                            _PaymentStatusPill(status: txn.status),
+                            _PaymentStatusPill(
+                              status: transaction.status,
+                            ),
                           ],
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${txn.hospital} · ${txn.method.label}',
+                          '${transaction.hospital} · ${transaction.method.label}',
                           style: const TextStyle(
                             fontSize: 13,
                             color: AarogyaColors.grey,
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Divider(height: 1, color: AarogyaColors.border),
+                        const Divider(
+                          height: 1,
+                          color: AarogyaColors.border,
+                        ),
                         const SizedBox(height: 10),
                         Row(
                           children: [
                             Text(
-                              formatReadableDate(txn.date),
+                              formatReadableDate(transaction.date),
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 color: AarogyaColors.grey,
@@ -198,7 +246,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                             ),
                             const Spacer(),
                             Text(
-                              'NPR ${txn.formattedTotal}',
+                              'NPR ${transaction.formattedTotal}',
                               style: const TextStyle(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.bold,
@@ -230,6 +278,40 @@ class PaymentReceiptScreen extends StatelessWidget {
   final PaymentTransactionModel transaction;
 
   const PaymentReceiptScreen({super.key, required this.transaction});
+
+  String _buildReceiptText() {
+    final details = <String>[
+      'Aarogya Consultation Receipt',
+      'Reference No.: ${transaction.referenceCode}',
+      'Date: ${formatReadableDate(transaction.date)}',
+      'Patient: ${transaction.patientName}',
+      'Doctor: ${transaction.doctorName}',
+      'Hospital: ${transaction.hospital}',
+      'Payment Method: ${transaction.method.label}',
+      'Status: ${transaction.status.label}',
+      'Consultation Fee: NPR ${transaction.consultationFee}',
+      'Platform / Booking Fee: NPR ${transaction.bookingFee}',
+    ];
+
+    if (transaction.discount > 0) {
+      details.add('Discount: - NPR ${transaction.discount}');
+    }
+
+    details.add('Total Amount: NPR ${transaction.formattedTotal}');
+    return details.join('\n');
+  }
+
+  Future<void> _copyReceipt(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: _buildReceiptText()));
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Receipt details copied to clipboard.'),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -299,11 +381,21 @@ class PaymentReceiptScreen extends StatelessWidget {
                 _row('Hospital', transaction.hospital),
                 _row('Payment Method', transaction.method.label),
                 const Divider(height: 22, color: AarogyaColors.border),
-                _row('Consultation Fee', 'NPR ${transaction.consultationFee}'),
-                _row('Platform / Booking Fee', 'NPR ${transaction.bookingFee}'),
+                _row(
+                  'Consultation Fee',
+                  'NPR ${transaction.consultationFee}',
+                ),
+                _row(
+                  'Platform / Booking Fee',
+                  'NPR ${transaction.bookingFee}',
+                ),
                 if (transaction.discount > 0)
                   _row('Discount', '- NPR ${transaction.discount}'),
-                _row('Total Amount', 'NPR ${transaction.formattedTotal}', bold: true),
+                _row(
+                  'Total Amount',
+                  'NPR ${transaction.formattedTotal}',
+                  bold: true,
+                ),
               ],
             ),
           ),
@@ -312,17 +404,9 @@ class PaymentReceiptScreen extends StatelessWidget {
             width: double.infinity,
             height: 48,
             child: OutlinedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Receipt ${transaction.referenceCode} prepared for sharing/download',
-                    ),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.download_outlined, size: 20),
-              label: const Text('Save Receipt Copy'),
+              onPressed: () => _copyReceipt(context),
+              icon: const Icon(Icons.copy_outlined, size: 20),
+              label: const Text('Copy Receipt Details'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AarogyaColors.teal,
                 side: const BorderSide(color: AarogyaColors.teal),
@@ -347,7 +431,10 @@ class PaymentReceiptScreen extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 13.5, color: AarogyaColors.grey),
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: AarogyaColors.grey,
+              ),
             ),
           ),
           Expanded(
@@ -374,17 +461,29 @@ class _PaymentStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color bg, Color fg) = switch (status) {
-      PaymentStatus.paid => (AarogyaColors.lightTeal, AarogyaColors.successText),
-      PaymentStatus.payAtClinic => (AarogyaColors.lightBlue, AarogyaColors.blue),
-      PaymentStatus.pending => (AarogyaColors.warningBg, AarogyaColors.warningText),
-      PaymentStatus.refunded => (AarogyaColors.dangerBg, AarogyaColors.dangerText),
+    final (Color backgroundColor, Color foregroundColor) = switch (status) {
+      PaymentStatus.paid => (
+      AarogyaColors.lightTeal,
+      AarogyaColors.successText,
+      ),
+      PaymentStatus.payAtClinic => (
+      AarogyaColors.lightBlue,
+      AarogyaColors.blue,
+      ),
+      PaymentStatus.pending => (
+      AarogyaColors.warningBg,
+      AarogyaColors.warningText,
+      ),
+      PaymentStatus.refunded => (
+      AarogyaColors.dangerBg,
+      AarogyaColors.dangerText,
+      ),
     };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: bg,
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -392,7 +491,7 @@ class _PaymentStatusPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: fg,
+          color: foregroundColor,
         ),
       ),
     );
