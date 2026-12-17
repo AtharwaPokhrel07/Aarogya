@@ -26,42 +26,77 @@ class PaymentCheckoutScreen extends StatefulWidget {
   });
 
   @override
-  State<PaymentCheckoutScreen> createState() => _PaymentCheckoutScreenState();
+  State<PaymentCheckoutScreen> createState() =>
+      _PaymentCheckoutScreenState();
 }
 
 class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
+
   PaymentMethod _selectedMethod = PaymentMethod.cash;
+
   bool _isProcessing = false;
 
+  // Complete appointment booking
   Future<void> _completeBooking() async {
-    setState(() => _isProcessing = true);
-    await Future.delayed(const Duration(milliseconds: 450));
-    if (!mounted) return;
 
-    final state = context.read<AppStateViewModel>();
-    final appointment = state.bookAppointment(
-      doctor: widget.doctor,
-      date: widget.selectedDate,
-      timeSlot: widget.selectedTime,
-      reasonForVisit: widget.reasonForVisit,
-      bookedForName: widget.bookedForName,
-      bookedForRelation: widget.bookedForRelation,
-      paymentMethod: _selectedMethod,
-      hospitalOverride: widget.hospital,
-    );
+    if (_isProcessing) return;
 
-    final transaction = state.transactionForAppointment(appointment.id);
+    setState(() {
+      _isProcessing = true;
+    });
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => BookingConfirmationScreen(
-          appointment: appointment,
-          transaction: transaction,
+    try {
+      await Future.delayed(const Duration(milliseconds: 450));
+
+      if (!mounted) return;
+
+      final state = context.read<AppStateViewModel>();
+
+      final appointment = state.bookAppointment(
+        doctor: widget.doctor,
+        date: widget.selectedDate,
+        timeSlot: widget.selectedTime,
+        reasonForVisit: widget.reasonForVisit,
+        bookedForName: widget.bookedForName,
+        bookedForRelation: widget.bookedForRelation,
+        paymentMethod: _selectedMethod,
+        hospitalOverride: widget.hospital,
+      );
+
+      final transaction =
+      state.transactionForAppointment(appointment.id);
+
+      if (!mounted) return;
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => BookingConfirmationScreen(
+            appointment: appointment,
+            transaction: transaction,
+          ),
         ),
-      ),
-    );
+      );
+
+    } catch (e) {
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Unable to complete booking. Please try again.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      setState(() {
+        _isProcessing = false;
+      });
+    }
   }
 
+  // Payment method icons
   IconData _methodIcon(PaymentMethod method) {
     return switch (method) {
       PaymentMethod.cash => Icons.payments_outlined,
@@ -74,14 +109,19 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+
     final userName =
-        context.read<AppStateViewModel>().currentUser?.fullName ?? 'Patient';
+        context.read<AppStateViewModel>().currentUser?.fullName ??
+            'Patient';
+
     final patientDisplay = widget.bookedForName != null
         ? '${widget.bookedForName} (${widget.bookedForRelation ?? 'Family'})'
         : '$userName (Self)';
 
     return Scaffold(
       backgroundColor: AarogyaColors.background,
+
+      // App Bar
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
@@ -95,235 +135,159 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             fontSize: 20,
           ),
         ),
-        iconTheme: const IconThemeData(color: AarogyaColors.dark),
+        iconTheme: const IconThemeData(
+          color: AarogyaColors.dark,
+        ),
       ),
+
+      // Main Content
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: aarogyaCardDecoration(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Appointment Summary',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AarogyaColors.dark,
-                  ),
+
+          // Appointment Summary
+          _buildSectionCard(
+            title: 'Appointment Summary',
+            children: [
+
+              _summaryRow('Doctor', widget.doctor.name),
+              _summaryRow('Specialty', widget.doctor.specialty),
+              _summaryRow('Hospital', widget.hospital),
+              _summaryRow('Patient', patientDisplay),
+              _summaryRow(
+                'Date',
+                formatReadableDate(widget.selectedDate),
+              ),
+              _summaryRow('Time Slot', widget.selectedTime),
+
+              if (widget.reasonForVisit.trim().isNotEmpty)
+                _summaryRow(
+                  'Visit Reason',
+                  widget.reasonForVisit.trim(),
                 ),
-                const SizedBox(height: 14),
-                _summaryRow('Doctor', widget.doctor.name),
-                _summaryRow('Specialty', widget.doctor.specialty),
-                _summaryRow('Hospital', widget.hospital),
-                _summaryRow('Patient', patientDisplay),
-                _summaryRow('Date', formatReadableDate(widget.selectedDate)),
-                _summaryRow('Time Slot', widget.selectedTime),
-                if (widget.reasonForVisit.trim().isNotEmpty)
-                  _summaryRow('Visit Reason', widget.reasonForVisit.trim()),
-              ],
-            ),
+            ],
           ),
+
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: aarogyaCardDecoration(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Select Payment Method',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AarogyaColors.dark,
-                  ),
+
+          // Payment Methods
+          _buildSectionCard(
+            title: 'Select Payment Method',
+            children: [
+
+              const Text(
+                'Choose cash at reception or a digital checkout option',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AarogyaColors.grey,
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Choose cash at reception or a digital checkout option',
-                  style: TextStyle(fontSize: 12.5, color: AarogyaColors.grey),
-                ),
-                const SizedBox(height: 14),
-                ...PaymentMethod.values.map((method) {
-                  final selected = _selectedMethod == method;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: InkWell(
-                      onTap: () => setState(() => _selectedMethod = method),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AarogyaColors.lightBlue
-                              : AarogyaColors.background,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: selected
-                                ? AarogyaColors.blue
-                                : AarogyaColors.border,
-                            width: selected ? 1.5 : 1,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(11),
-                              ),
-                              child: Icon(
-                                _methodIcon(method),
-                                color: selected
-                                    ? AarogyaColors.blue
-                                    : AarogyaColors.teal,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    method.label,
-                                    style: const TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: AarogyaColors.dark,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    method.subtitle,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AarogyaColors.grey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              selected
-                                  ? Icons.radio_button_checked
-                                  : Icons.radio_button_off,
-                              color: selected
-                                  ? AarogyaColors.blue
-                                  : AarogyaColors.mutedIcon,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-                if (_selectedMethod.isDigital)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AarogyaColors.lightTeal,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          size: 18,
-                          color: AarogyaColors.successText,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Frontend checkout preview: No real money is charged. Payment gateway SDK connects here in production.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AarogyaColors.successText,
-                              height: 1.35,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+              ),
+
+              const SizedBox(height: 14),
+
+              ...PaymentMethod.values.map(
+                    (method) => _buildPaymentMethodTile(method),
+              ),
+
+              if (_selectedMethod.isDigital)
+                _buildPaymentInformation(),
+            ],
           ),
+
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: aarogyaCardDecoration(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Consultation Fee Breakdown',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AarogyaColors.dark,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _feeRow('Doctor Consultation Fee', 'NPR ${widget.doctor.formattedFee}'),
-                _feeRow('Aarogya Booking Fee', 'NPR 0'),
-                _feeRow('Digital Queue Token', 'Included'),
-                const Divider(height: 20, color: AarogyaColors.border),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Total Payable',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AarogyaColors.dark,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      'NPR ${widget.doctor.formattedFee}',
-                      style: const TextStyle(
-                        fontSize: 19,
+
+          // Fee Breakdown
+          _buildSectionCard(
+            title: 'Consultation Fee Breakdown',
+            children: [
+
+              _feeRow(
+                'Doctor Consultation Fee',
+                'NPR ${widget.doctor.formattedFee}',
+              ),
+
+              _feeRow(
+                'Aarogya Booking Fee',
+                'NPR 0',
+              ),
+
+              _feeRow(
+                'Digital Queue Token',
+                'Included',
+              ),
+
+              const Divider(
+                height: 20,
+                color: AarogyaColors.border,
+              ),
+
+              Row(
+                children: [
+
+                  const Expanded(
+                    child: Text(
+                      'Total Payable',
+                      style: TextStyle(
+                        fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: AarogyaColors.blue,
+                        color: AarogyaColors.dark,
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+
+                  Text(
+                    'NPR ${widget.doctor.formattedFee}',
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: AarogyaColors.blue,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
+
           const SizedBox(height: 20),
         ],
       ),
+
+      // Bottom Confirmation Button
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: AarogyaColors.border)),
+          border: Border(
+            top: BorderSide(
+              color: AarogyaColors.border,
+            ),
+          ),
         ),
+
         child: SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+
             child: SizedBox(
               width: double.infinity,
               height: 52,
+
               child: ElevatedButton(
-                onPressed: _isProcessing ? null : _completeBooking,
+                onPressed:
+                _isProcessing ? null : _completeBooking,
+
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AarogyaColors.blue,
                   foregroundColor: Colors.white,
+                  disabledBackgroundColor: AarogyaColors.blue,
+                  disabledForegroundColor: Colors.white,
                   elevation: 0,
+
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
+
                 child: _isProcessing
                     ? const SizedBox(
                   width: 22,
@@ -350,19 +314,60 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     );
   }
 
-  Widget _summaryRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
+  // Reusable Section Card
+  Widget _buildSectionCard({
+    required String title,
+    required List<Widget> children,
+  }) {
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: aarogyaCardDecoration(),
+
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AarogyaColors.dark,
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  // Appointment Summary Row
+  Widget _summaryRow(String label, String value) {
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+
+        children: [
+
           SizedBox(
             width: 105,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 13.5, color: AarogyaColors.grey),
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: AarogyaColors.grey,
+              ),
             ),
           ),
+
           Expanded(
             child: Text(
               value,
@@ -379,17 +384,168 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     );
   }
 
+  // Payment Method Selection
+  Widget _buildPaymentMethodTile(PaymentMethod method) {
+
+    final selected = _selectedMethod == method;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+
+      child: InkWell(
+        onTap: _isProcessing
+            ? null
+            : () {
+          setState(() {
+            _selectedMethod = method;
+          });
+        },
+
+        borderRadius: BorderRadius.circular(14),
+
+        child: Container(
+          padding: const EdgeInsets.all(14),
+
+          decoration: BoxDecoration(
+            color: selected
+                ? AarogyaColors.lightBlue
+                : AarogyaColors.background,
+
+            borderRadius: BorderRadius.circular(14),
+
+            border: Border.all(
+              color: selected
+                  ? AarogyaColors.blue
+                  : AarogyaColors.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+
+          child: Row(
+            children: [
+
+              Container(
+                width: 40,
+                height: 40,
+
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+
+                child: Icon(
+                  _methodIcon(method),
+                  color: selected
+                      ? AarogyaColors.blue
+                      : AarogyaColors.teal,
+                ),
+              ),
+
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+
+                  children: [
+
+                    Text(
+                      method.label,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.bold,
+                        color: AarogyaColors.dark,
+                      ),
+                    ),
+
+                    const SizedBox(height: 2),
+
+                    Text(
+                      method.subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AarogyaColors.grey,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_off,
+
+                color: selected
+                    ? AarogyaColors.blue
+                    : AarogyaColors.mutedIcon,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Digital Payment Information
+  Widget _buildPaymentInformation() {
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+
+      decoration: BoxDecoration(
+        color: AarogyaColors.lightTeal,
+        borderRadius: BorderRadius.circular(12),
+      ),
+
+      child: const Row(
+        children: [
+
+          Icon(
+            Icons.info_outline,
+            size: 18,
+            color: AarogyaColors.successText,
+          ),
+
+          SizedBox(width: 8),
+
+          Expanded(
+            child: Text(
+              'Frontend checkout preview: No real money is charged. '
+                  'Payment gateway SDK connects here in production.',
+
+              style: TextStyle(
+                fontSize: 12,
+                color: AarogyaColors.successText,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Fee Breakdown Row
   Widget _feeRow(String label, String value) {
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
+
       child: Row(
         children: [
+
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 14, color: AarogyaColors.grey),
+              style: const TextStyle(
+                fontSize: 14,
+                color: AarogyaColors.grey,
+              ),
             ),
           ),
+
           Text(
             value,
             style: const TextStyle(
