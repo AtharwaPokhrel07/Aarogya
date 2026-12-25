@@ -1,6 +1,3 @@
-
-
-
 import 'app_role.dart';
 
 class AppAccount {
