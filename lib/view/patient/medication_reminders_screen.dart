@@ -48,6 +48,8 @@ class MedicationRemindersScreen extends StatelessWidget {
                     labelText: 'Dosage (e.g. 1 tablet)',
                     border: OutlineInputBorder(),
                   ),
+                  validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -56,6 +58,8 @@ class MedicationRemindersScreen extends StatelessWidget {
                     labelText: 'Reminder Time (e.g. 08:30 AM)',
                     border: OutlineInputBorder(),
                   ),
+                  validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -64,6 +68,8 @@ class MedicationRemindersScreen extends StatelessWidget {
                     labelText: 'Frequency / Meal Timing',
                     border: OutlineInputBorder(),
                   ),
+                  validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
               ],
             ),
@@ -77,6 +83,7 @@ class MedicationRemindersScreen extends StatelessWidget {
           ElevatedButton(
             onPressed: () {
               if (!formKey.currentState!.validate()) return;
+
               context.read<AppStateViewModel>().addMedicationReminder(
                 MedicationReminderModel(
                   id: 'rem_${DateTime.now().millisecondsSinceEpoch}',
@@ -86,6 +93,7 @@ class MedicationRemindersScreen extends StatelessWidget {
                   timeLabel: timeController.text.trim(),
                 ),
               );
+
               Navigator.pop(dialogContext);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Medication reminder added')),
@@ -100,7 +108,12 @@ class MedicationRemindersScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      nameController.dispose();
+      dosageController.dispose();
+      timeController.dispose();
+      scheduleController.dispose();
+    });
   }
 
   @override
@@ -185,130 +198,165 @@ class MedicationRemindersScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          ...reminders.map(
-                (item) => Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
+
+          if (reminders.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(24),
               decoration: aarogyaCardDecoration(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: const Column(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.medicineName,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: AarogyaColors.dark,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${item.dosage} · ${item.scheduleLabel}',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AarogyaColors.grey,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Switch(
-                        value: item.isActive,
-                        activeThumbColor: AarogyaColors.teal,
-                        onChanged: (v) =>
-                            state.toggleMedicationReminderActive(item.id, v),
-                      ),
-                    ],
+                  Icon(
+                    Icons.notifications_none_outlined,
+                    size: 42,
+                    color: AarogyaColors.teal,
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AarogyaColors.lightBlue,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.access_time_outlined,
-                              size: 14,
-                              color: AarogyaColors.blue,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              item.timeLabel,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: AarogyaColors.blue,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Spacer(),
-                      InkWell(
-                        onTap: () => state.toggleMedicationTakenToday(item.id),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: item.takenToday
-                                ? AarogyaColors.lightTeal
-                                : AarogyaColors.background,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: item.takenToday
-                                  ? AarogyaColors.teal
-                                  : AarogyaColors.border,
-                            ),
-                          ),
-                          child: Row(
+                  SizedBox(height: 12),
+                  Text(
+                    'No Medication Reminders',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AarogyaColors.dark,
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Add a reminder to keep track of your medication schedule.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AarogyaColors.grey,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            ...reminders.map(
+                  (item) => Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(16),
+                decoration: aarogyaCardDecoration(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                item.takenToday
-                                    ? Icons.check_circle
-                                    : Icons.radio_button_unchecked,
-                                size: 16,
-                                color: item.takenToday
-                                    ? AarogyaColors.successText
-                                    : AarogyaColors.grey,
-                              ),
-                              const SizedBox(width: 6),
                               Text(
-                                item.takenToday ? 'Taken' : 'Mark Taken',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: item.takenToday
-                                      ? AarogyaColors.successText
-                                      : AarogyaColors.dark,
+                                item.medicineName,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AarogyaColors.dark,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${item.dosage} · ${item.scheduleLabel}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AarogyaColors.grey,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        Switch(
+                          value: item.isActive,
+                          activeThumbColor: AarogyaColors.teal,
+                          onChanged: (v) =>
+                              state.toggleMedicationReminderActive(item.id, v),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AarogyaColors.lightBlue,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.access_time_outlined,
+                                size: 14,
+                                color: AarogyaColors.blue,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                item.timeLabel,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AarogyaColors.blue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        InkWell(
+                          onTap: () =>
+                              state.toggleMedicationTakenToday(item.id),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: item.takenToday
+                                  ? AarogyaColors.lightTeal
+                                  : AarogyaColors.background,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: item.takenToday
+                                    ? AarogyaColors.teal
+                                    : AarogyaColors.border,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  item.takenToday
+                                      ? Icons.check_circle
+                                      : Icons.radio_button_unchecked,
+                                  size: 16,
+                                  color: item.takenToday
+                                      ? AarogyaColors.successText
+                                      : AarogyaColors.grey,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  item.takenToday ? 'Taken' : 'Mark Taken',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: item.takenToday
+                                        ? AarogyaColors.successText
+                                        : AarogyaColors.dark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
