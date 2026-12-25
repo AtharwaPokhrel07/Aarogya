@@ -650,15 +650,7 @@ class _HomePageState extends State<HomePage> {
                 onTap: () => _switchTab(2, recordsSubTab: 0),
               ),
               const SizedBox(width: 13),
-              buildHealthService(
-                icon: Icons.monitor_heart_outlined,
-                title: 'Lab Reports',
-                iconColor: teal,
-                iconBackground: lightTeal,
-                onTap: () => _switchTab(2, recordsSubTab: 1),
-              ),
-            ],
-          ),
+
         ),
         const SizedBox(height: 12),
         IntrinsicHeight(
