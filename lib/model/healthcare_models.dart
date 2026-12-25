@@ -440,7 +440,25 @@ class PrescriptionModel {
   });
 }
 
+class LabReportModel {
+  final String id;
+  final String title;
+  final String labName;
+  final String dateLabel;
+  final String status;
+  final String summary;
+  final Map<String, String> keyMetrics;
 
+  const LabReportModel({
+    required this.id,
+    required this.title,
+    required this.labName,
+    required this.dateLabel,
+    required this.status,
+    required this.summary,
+    required this.keyMetrics,
+  });
+}
 
 class MedicineInfoModel {
   final String id;
